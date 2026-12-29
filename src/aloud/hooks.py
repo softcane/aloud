@@ -7,6 +7,7 @@ from contextlib import suppress
 from typing import Any
 
 from aloud.attention import normalize_attention_event
+from aloud.email_bridge import MailRelay
 from aloud.paths import AppPaths, default_paths
 from aloud.registry import Registry
 from aloud.socket_client import send_command
@@ -25,6 +26,17 @@ def prompt_hook(payload: dict[str, Any], paths: AppPaths | None = None) -> dict[
     registry = Registry(paths)
     session_id = payload.get("session_id", "")
     phrase = normalize_prompt(payload.get("prompt", ""))
+    if re.fullmatch(rf"{WAKE} notify on", phrase):
+        if not session_id or not MailRelay.configured(registry.config):
+            return {"decision": "block", "reason": "Aloud email not enabled: check mail settings."}
+        registry.arm(session_id, payload.get("transcript_path"), email=True)
+        return {
+            "decision": "block",
+            "reason": (
+                "Aloud speech and category-only email alerts are ON for this session. "
+                "Use 'aloud on' for speech only, or 'aloud off' to stop both."
+            ),
+        }
     if ARM_RE.match(phrase):
         registry.arm(session_id, payload.get("transcript_path"))
         return {

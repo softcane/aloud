@@ -13,6 +13,9 @@ class Config:
     sample_rate: int = 24000
     max_chars: int = 1400
     gist_chars: int = 240
+    attention_email_from: str = ""
+    attention_email_to: str = ""
+    attention_email_mailer: str = "/usr/sbin/sendmail"
     keep_sessions: int = 40
     max_age_seconds: int = 2 * 24 * 3600
 

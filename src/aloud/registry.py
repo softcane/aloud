@@ -8,6 +8,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from aloud.attention import AttentionEvent
 from aloud.config import Config, load_config
@@ -41,7 +42,9 @@ class Registry:
         self.paths = paths or default_paths()
         self.config = config or load_config(self.paths)
 
-    def arm(self, session_id: str | None, transcript_path: str | None = None) -> None:
+    def arm(
+        self, session_id: str | None, transcript_path: str | None = None, *, email: bool = False
+    ) -> None:
         name = session_file_name(session_id)
         if not name:
             return
@@ -52,6 +55,8 @@ class Registry:
             "offset": _transcript_offset(transcript_path),
             "ts": time.time(),
         }
+        if email:
+            record["email_arm"] = uuid4().hex
         (self.paths.armed / name).write_text(json.dumps(record))
 
     def disarm(self, session_id: str | None) -> None:
@@ -64,6 +69,27 @@ class Registry:
     def is_armed(self, session_id: str | None) -> bool:
         name = session_file_name(session_id)
         return bool(name) and (self.paths.armed / name).exists()
+
+    def email_arm(self, session_id: str) -> str:
+        name = session_file_name(session_id)
+        if name:
+            try:
+                marker = json.loads((self.paths.armed / name).read_text())
+                if isinstance(marker, dict) and marker.get("session") == session_id:
+                    return marker.get("email_arm") or ""
+            except (OSError, ValueError):
+                pass
+        return ""
+
+    def email_notice(self, session_id: str) -> tuple[str, str, str, str] | None:
+        record = self._record(session_id)
+        arm = record.get("email_arm")
+        if not arm or record.get("session") != session_id or arm != self.email_arm(session_id):
+            return None
+        fields = (arm, record.get("dedupe"), record.get("kind"), record.get("source"))
+        if not all(isinstance(field, str) and field for field in fields):
+            return None
+        return fields
 
     def text_for(self, session_id: str | None) -> str:
         return self._record_text(session_id, "text")
@@ -135,6 +161,9 @@ class Registry:
             "project": event.project,
             "transcript": event.transcript_path,
         }
+        email_arm = self.email_arm(event.session_id)
+        if email_arm:
+            record["email_arm"] = email_arm
         (self.paths.sessions / f"{name}.json").write_text(json.dumps(record))
         self._write_pointer(self.paths.latest, event.session_id)
         self._mark_seen(event.session_id, event.dedupe_key)

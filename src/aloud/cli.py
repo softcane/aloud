@@ -12,6 +12,7 @@ from aloud import __version__
 from aloud.attention import normalize_attention_event
 from aloud.config import ensure_config, load_config
 from aloud.daemon import serve
+from aloud.email_bridge import MailRelay
 from aloud.hooks import run_event_hook, run_prompt_hook, run_stop_hook
 from aloud.installer import ATTENTION_HOOK_EVENTS, install, uninstall
 from aloud.paths import default_paths
@@ -112,6 +113,12 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         ("espeak-ng", bool(shutil.which("espeak-ng")), "required by Kokoro phonemizer"),
         ("afplay", bool(shutil.which("afplay")), "macOS audio player"),
     ]
+    if config.attention_email_to or config.attention_email_from:
+        checks.append((
+            "attention email mailer",
+            MailRelay.configured(config) and bool(shutil.which(config.attention_email_mailer)),
+            "checks configured addresses and executable only; no message sent",
+        ))
     if Path.home().joinpath(".claude").exists():
         checks.append(("Claude commands", claude_commands_installed(), "~/.claude/commands"))
         checks.append(("Claude hooks", claude_hooks_installed(), "~/.claude/settings.json"))
