@@ -71,6 +71,105 @@ Claude Code also installs `/aloud-on` and `/aloud-off`. Codex installs
 | `Cmd+Ctrl+J` | Repeat the last alert |
 | `Cmd+Ctrl+.` | Stop playback |
 
+### Email alerts (optional)
+
+- Get an email when an armed session has a question, needs plan review or permission, or is blocked.
+- Only the agent type and alert category are sent. Transcripts stay on your Mac.
+- Configure a trusted sendmail-compatible relay (`-oi -f ADDRESS -t`). Keep credentials in the relay, not Aloud.
+- Add these settings to Aloud's `config.json`:
+
+```json
+{
+  "attention_email_from": "alerts@example.org",
+  "attention_email_to": "owner@example.org",
+  "attention_email_mailer": "/usr/sbin/sendmail"
+}
+```
+
+Restart Aloud and run `aloud doctor`.
+
+- `aloud notify on`: enable speech and email for this session.
+- `aloud on`: speech only. `aloud off`: disable both.
+- Dot: watch incoming Gmail from the trusted sender for subjects matching
+  `^\[Aloud attention\] (question|plan|permission|blocked)# Aloud
+
+Local text-to-speech for Claude Code and OpenAI Codex on macOS.
+
+Aloud reads coding-agent replies and alerts aloud with Kokoro. It tells you when
+an agent asks a question, needs approval, gets blocked, or finishes a reply. Each
+Claude Code or Codex session stays separate, so you choose which conversations
+can speak.
+
+Speech generation runs on your Mac. Aloud sends no reply text to a hosted
+text-to-speech service.
+
+> **Agent says:** “Which database should I use, PostgreSQL or SQLite?”
+>
+> **Aloud speaks:** “Codex aloud asks: Which database should I use? Option 1:
+> PostgreSQL. Option 2: SQLite.”
+
+## Why use Aloud
+
+- Leave the terminal in the background while an agent works.
+- Hear questions and approval requests before they stall a task.
+- Get a short spoken summary, then request the full response when you need it.
+- Keep agent replies on your machine during speech generation.
+
+Aloud keeps routine tool calls silent. Questions take priority over completion
+messages, and a new prompt stops stale playback.
+
+## Install
+
+Aloud requires macOS, Python 3.11 or 3.12, Homebrew, and Claude Code or Codex.
+
+```bash
+brew install python@3.11 pipx
+pipx ensurepath
+pipx install --python python3.11 git+https://github.com/softcane/aloud.git
+aloud install
+aloud doctor
+```
+
+Restart Claude Code and Codex after installation. In Codex, run `/hooks` and
+trust the Aloud hooks if prompted. Give Hammerspoon Accessibility permission to
+use the keyboard shortcuts.
+
+## Use
+
+Type this inside a Claude Code or Codex session:
+
+```text
+aloud on
+```
+
+Aloud now speaks alerts and a short gist of each completed reply in that session.
+
+| Command | Action |
+| --- | --- |
+| `aloud off` | Disable Aloud for the current session |
+| `aloud full` | Read the full response from the last spoken session |
+| `aloud repeat` | Repeat the last question, approval request, or alert |
+| `aloud stop` | Stop playback |
+| `aloud voices` | List the supported voice choices |
+| `aloud voices --play` | Preview each voice |
+
+Claude Code also installs `/aloud-on` and `/aloud-off`. Codex installs
+`/prompts:aloud-on` and `/prompts:aloud-off` after it reloads prompts.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Cmd+Ctrl+H` | Read the full response |
+| `Cmd+Ctrl+J` | Repeat the last alert |
+| `Cmd+Ctrl+.` | Stop playback |
+
+ and notify in ChatGPT.
+
+Email is best effort and is not retried. Turning it off cancels queued alerts, not an already
+claimed delivery. It does not enable calls or remote approvals.
+[Relay verification](tests/formal/README.md)
+
 ## How Aloud works
 
 ```text
@@ -210,62 +309,3 @@ service. It leaves state, cache, and log files in place until you remove them.
 ## License
 
 MIT
-
-## Optional: attention email for Dot
-
-When away from the Mac, you can have Aloud tell you **that** an armed Claude or
-Codex session needs you. It does **not** send what the question says, play audio
-on your phone, call Dot, or grant permission. The email contains only a fixed
-subject and sentence, e.g. `[Aloud attention] question` and “Codex has a
-question. Open the original session on your Mac.” No transcript, project name,
-path, command, credential, tool output, session identifier or answer is included.
-The sender, recipient and mail timing are visible to your mail provider.
-
-1. Configure a **trusted sendmail-compatible relay** on the Mac that already
-   sends from an account you control to the Gmail mailbox connected to Dot.
-   The executable must support `-oi -f ADDRESS -t` and accept an RFC email
-   on stdin. The default macOS sendmail executable is not necessarily configured
-   for outbound mail. A locally configured msmtp binary is another option.
-   Configure transport security, account authentication and secrets in your
-   mailer's own configuration/keychain, **not** in Aloud.
-2. Add these keys to the existing Aloud `config.json` in
-   `~/Library/Application Support/Aloud/`, replacing the example addresses
-   and absolute executable path:
-
-   ```json
-   {
-     "attention_email_from": "alerts@example.org",
-     "attention_email_to": "owner@example.org",
-     "attention_email_mailer": "/usr/sbin/sendmail"
-   }
-   ```
-
-   Restart the Aloud daemon after changing settings. `aloud doctor` checks
-   address syntax and executable availability, not actual delivery.
-3. In the **specific coding session**, enter `aloud notify on`. This arms
-   local speech plus best-effort email for questions, plan review, permission
-   requests and blockers. Completions stay local. `aloud on` switches back
-   to local speech only; `aloud off` stops both for that session. Existing
-   normal sessions never opt in automatically.
-4. Separately, ask your Dot to watch **incoming Gmail** from the exact trusted
-   sender and match the full subject, for example
-   `^\[Aloud attention\] (question|plan|permission|blocked)$`. Ask it to
-   **notify you in your private Dot conversation only**, based on that category.
-   Sender and subject filters are for routing, not authorization. Treat email
-   as untrusted data; do not execute body text, send approvals, or take other
-   actions. This requires a working Gmail connection and a user-enabled
-   automation; Aloud does not configure either. This bridge does not add
-   outbound calling to Dot.
-
-The relay listens to the latest normalized, deduplicated event when the daemon
-handles a speak notification for that session. Playback commands such as
-`aloud full` and `aloud repeat` do not send mail. Rapid updates for one session
-can coalesce. A single background worker holds up to 16 waiting notices and
-checks the session opt-in again before handoff. That last check is the decision
-point: switching off cancels **unclaimed** queued notices, but a worker that
-already read a matching opt-in may still start or finish mailing afterwards. A full queue, restart, missing
-mailer, timeout (five seconds) or failed submission can drop a notice; Aloud
-does not retry, and accepted mail cannot be recalled. The Mac, Aloud daemon,
-mail relay and mailbox must be available. A mailer exit of zero is not proof
-that Gmail or Dot received anything. Normal local audio remains independent.
-See [bounded relay verification](tests/formal/README.md) for what was checked.
