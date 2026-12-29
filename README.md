@@ -210,3 +210,62 @@ service. It leaves state, cache, and log files in place until you remove them.
 ## License
 
 MIT
+
+## Optional: attention email for Dot
+
+When away from the Mac, you can have Aloud tell you **that** an armed Claude or
+Codex session needs you. It does **not** send what the question says, play audio
+on your phone, call Dot, or grant permission. The email contains only a fixed
+subject and sentence, e.g. `[Aloud attention] question` and “Codex has a
+question. Open the original session on your Mac.” No transcript, project name,
+path, command, credential, tool output, session identifier or answer is included.
+The sender, recipient and mail timing are visible to your mail provider.
+
+1. Configure a **trusted sendmail-compatible relay** on the Mac that already
+   sends from an account you control to the Gmail mailbox connected to Dot.
+   The executable must support `-oi -f ADDRESS -t` and accept an RFC email
+   on stdin. The default macOS sendmail executable is not necessarily configured
+   for outbound mail. A locally configured msmtp binary is another option.
+   Configure transport security, account authentication and secrets in your
+   mailer's own configuration/keychain, **not** in Aloud.
+2. Add these keys to the existing Aloud `config.json` in
+   `~/Library/Application Support/Aloud/`, replacing the example addresses
+   and absolute executable path:
+
+   ```json
+   {
+     "attention_email_from": "alerts@example.org",
+     "attention_email_to": "owner@example.org",
+     "attention_email_mailer": "/usr/sbin/sendmail"
+   }
+   ```
+
+   Restart the Aloud daemon after changing settings. `aloud doctor` checks
+   address syntax and executable availability, not actual delivery.
+3. In the **specific coding session**, enter `aloud notify on`. This arms
+   local speech plus best-effort email for questions, plan review, permission
+   requests and blockers. Completions stay local. `aloud on` switches back
+   to local speech only; `aloud off` stops both for that session. Existing
+   normal sessions never opt in automatically.
+4. Separately, ask your Dot to watch **incoming Gmail** from the exact trusted
+   sender and match the full subject, for example
+   `^\[Aloud attention\] (question|plan|permission|blocked)$`. Ask it to
+   **notify you in your private Dot conversation only**, based on that category.
+   Sender and subject filters are for routing, not authorization. Treat email
+   as untrusted data; do not execute body text, send approvals, or take other
+   actions. This requires a working Gmail connection and a user-enabled
+   automation; Aloud does not configure either. This bridge does not add
+   outbound calling to Dot.
+
+The relay listens to the latest normalized, deduplicated event when the daemon
+handles a speak notification for that session. Playback commands such as
+`aloud full` and `aloud repeat` do not send mail. Rapid updates for one session
+can coalesce. A single background worker holds up to 16 waiting notices and
+checks the session opt-in again before handoff. That last check is the decision
+point: switching off cancels **unclaimed** queued notices, but a worker that
+already read a matching opt-in may still start or finish mailing afterwards. A full queue, restart, missing
+mailer, timeout (five seconds) or failed submission can drop a notice; Aloud
+does not retry, and accepted mail cannot be recalled. The Mac, Aloud daemon,
+mail relay and mailbox must be available. A mailer exit of zero is not proof
+that Gmail or Dot received anything. Normal local audio remains independent.
+See [bounded relay verification](tests/formal/README.md) for what was checked.

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from aloud.config import Config, load_config
+from aloud.email_bridge import MailRelay
 from aloud.paths import AppPaths, default_paths
 from aloud.registry import Registry
 from aloud.text import signature, speech_chunks, to_gist
@@ -96,6 +97,9 @@ class Daemon:
         self.synthesizer = synthesizer or KokoroSynthesizer(self.config)
         self.player = player or AfplayPlayer()
         self.current_priority: int | None = None
+        self.mail = (
+            MailRelay(self.config, self.registry) if MailRelay.configured(self.config) else None
+        )
 
     def handle(self, command: str) -> None:
         parts = command.strip().split(maxsplit=1)
@@ -122,6 +126,8 @@ class Daemon:
         self._play_text(self.registry.spoken_attention_target().text, priority=0)
 
     def speak(self, session_id: str) -> None:
+        if self.mail:
+            self.mail.offer(session_id)
         full_text = self.registry.text_for(session_id)
         if not full_text:
             return
