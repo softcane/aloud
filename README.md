@@ -88,85 +88,12 @@ Claude Code also installs `/aloud-on` and `/aloud-off`. Codex installs
 
 Restart Aloud and run `aloud doctor`.
 
-- `aloud notify on`: enable speech and email for this session.
+- `aloud notify on`: speech and email for this session.
 - `aloud on`: speech only. `aloud off`: disable both.
 - Dot: watch incoming Gmail from the trusted sender for subjects matching
-  `^\[Aloud attention\] (question|plan|permission|blocked)# Aloud
+  `^\[Aloud attention\] (question|plan|permission|blocked)$` and notify in ChatGPT.
 
-Local text-to-speech for Claude Code and OpenAI Codex on macOS.
-
-Aloud reads coding-agent replies and alerts aloud with Kokoro. It tells you when
-an agent asks a question, needs approval, gets blocked, or finishes a reply. Each
-Claude Code or Codex session stays separate, so you choose which conversations
-can speak.
-
-Speech generation runs on your Mac. Aloud sends no reply text to a hosted
-text-to-speech service.
-
-> **Agent says:** “Which database should I use, PostgreSQL or SQLite?”
->
-> **Aloud speaks:** “Codex aloud asks: Which database should I use? Option 1:
-> PostgreSQL. Option 2: SQLite.”
-
-## Why use Aloud
-
-- Leave the terminal in the background while an agent works.
-- Hear questions and approval requests before they stall a task.
-- Get a short spoken summary, then request the full response when you need it.
-- Keep agent replies on your machine during speech generation.
-
-Aloud keeps routine tool calls silent. Questions take priority over completion
-messages, and a new prompt stops stale playback.
-
-## Install
-
-Aloud requires macOS, Python 3.11 or 3.12, Homebrew, and Claude Code or Codex.
-
-```bash
-brew install python@3.11 pipx
-pipx ensurepath
-pipx install --python python3.11 git+https://github.com/softcane/aloud.git
-aloud install
-aloud doctor
-```
-
-Restart Claude Code and Codex after installation. In Codex, run `/hooks` and
-trust the Aloud hooks if prompted. Give Hammerspoon Accessibility permission to
-use the keyboard shortcuts.
-
-## Use
-
-Type this inside a Claude Code or Codex session:
-
-```text
-aloud on
-```
-
-Aloud now speaks alerts and a short gist of each completed reply in that session.
-
-| Command | Action |
-| --- | --- |
-| `aloud off` | Disable Aloud for the current session |
-| `aloud full` | Read the full response from the last spoken session |
-| `aloud repeat` | Repeat the last question, approval request, or alert |
-| `aloud stop` | Stop playback |
-| `aloud voices` | List the supported voice choices |
-| `aloud voices --play` | Preview each voice |
-
-Claude Code also installs `/aloud-on` and `/aloud-off`. Codex installs
-`/prompts:aloud-on` and `/prompts:aloud-off` after it reloads prompts.
-
-### Keyboard shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| `Cmd+Ctrl+H` | Read the full response |
-| `Cmd+Ctrl+J` | Repeat the last alert |
-| `Cmd+Ctrl+.` | Stop playback |
-
- and notify in ChatGPT.
-
-Email is best effort and is not retried. Turning it off cancels queued alerts, not an already
+Email is best effort, with no retries. Turning it off cancels queued alerts, not an already
 claimed delivery. It does not enable calls or remote approvals.
 [Relay verification](tests/formal/README.md)
 
